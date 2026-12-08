@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/settings/profile {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && validProfile(request.resource.data);
+
+      function validProfile(profile) {
+        return profile.keys().hasOnly(['name', 'age', 'organization', 'jobTitle', 'employeeId', 'department', 'phone', 'address', 'photo'])
+          && profile.name is string && profile.name.size() > 0 && profile.name.size() <= 100
+          && (profile.age == null || (profile.age is int && profile.age >= 0 && profile.age <= 150))
+          && profile.organization is string && profile.organization.size() <= 120
+          && profile.jobTitle is string && profile.jobTitle.size() <= 120
+          && (!('employeeId' in profile) || (profile.employeeId is string && profile.employeeId.size() <= 60))
+          && (!('department' in profile) || (profile.department is string && profile.department.size() <= 120))
+          && profile.phone is string && profile.phone.size() <= 40
+          && profile.address is string && profile.address.size() <= 300
+          && (!('photo' in profile) || (profile.photo is string && profile.photo.size() <= 120000
+            && (profile.photo == '' || profile.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'))));
+      }
+    }
+
+    // প্রত্যেক ব্যবহারকারী শুধু নিজের ডেটা পড়তে/লিখতে পারবে
+    match /users/{uid}/entries/{entryId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.kind in ['income', 'expense', 'transfer']
+        && validAccount(request.resource.data.account)
+        && (request.resource.data.kind == 'transfer'
+          ? validDestination(request.resource.data)
+          : !('toAccount' in request.resource.data));
+
+      function validAccount(account) {
+        return account in ['cash', 'bank', 'mobile'];
+      }
+
+      function validDestination(entry) {
+        return 'toAccount' in entry
+          ? validAccount(entry.toAccount) && entry.toAccount != entry.account
+          : entry.account in ['cash', 'bank'];
+      }
+    }
+  }
+}
