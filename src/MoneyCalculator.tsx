@@ -103,21 +103,48 @@ function TransactionTable({ entries, onDelete, empty }: {
 }) {
   const { labels, displayDate, describeAccount, taka, categoryLabel } = useLocale();
   if (!entries.length) return <div className="empty"><span><Icon name="list" size={22} /></span><p>{empty}</p></div>;
-  return <div className="table-scroll" tabIndex={0} aria-label={labels.transactionList}>
-    <table>
-      <thead><tr><th>{labels.transactions}</th><th>{labels.date}</th><th>{labels.account}</th><th>{labels.amount}</th>{onDelete && <th><span className="sr-only">{labels.actions}</span></th>}</tr></thead>
-      <tbody>{entries.map(entry => <tr key={entry.id}>
-        <td><div className="transaction-label">
+  return <div className="table-scroll transaction-list" tabIndex={0} aria-label={labels.transactionList}>
+    <table className="transaction-table" role="table">
+      <thead role="rowgroup"><tr role="row">
+        <th scope="col" role="columnheader">{labels.transactions}</th><th scope="col" role="columnheader">{labels.date}</th>
+        <th scope="col" role="columnheader">{labels.account}</th><th scope="col" role="columnheader">{labels.amount}</th>
+        {onDelete && <th scope="col" role="columnheader"><span className="sr-only">{labels.actions}</span></th>}
+      </tr></thead>
+      <tbody role="rowgroup">{entries.map(entry => <tr key={entry.id} role="row">
+        <td className="transaction-main" role="cell"><div className="transaction-label">
           <span className={`entry-icon ${entry.kind}`}><Icon name={entry.kind} size={17} /></span>
           <div><strong>{entry.note || categoryLabel(entry.category) || labels.kinds[entry.kind]}</strong><small>{labels.kinds[entry.kind]}{entry.category && entry.category !== entry.note && ` · ${categoryLabel(entry.category)}`}</small></div>
         </div></td>
-        <td>{displayDate(entry.date)}</td>
-        <td>{describeAccount(entry)}</td>
-        <td className={`amount ${entry.kind}`}>{entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}{taka(entry.amount)}</td>
-        {onDelete && <td><button className="icon-button delete" type="button" onClick={() => onDelete(entry)} aria-label={`${labels.remove} · ${entry.note || labels.kinds[entry.kind]}`}><Icon name="trash" size={17} /></button></td>}
+        <td className="transaction-date" role="cell">{displayDate(entry.date)}</td>
+        <td className="transaction-account" role="cell">{describeAccount(entry)}</td>
+        <td className={`amount ${entry.kind}`} role="cell">{entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}{taka(entry.amount)}</td>
+        {onDelete && <td className="transaction-actions" role="cell"><button className="icon-button delete" type="button" onClick={() => onDelete(entry)} aria-label={`${labels.remove} · ${entry.note || labels.kinds[entry.kind]}`}><Icon name="trash" size={17} /></button></td>}
       </tr>)}</tbody>
     </table>
   </div>;
+}
+
+function SidebarContent({ view, onNavigate, onSignOut, onClose }: {
+  view: View;
+  onNavigate: (view: View) => void;
+  onSignOut: () => void;
+  onClose?: () => void;
+}) {
+  const { labels } = useLocale();
+  return <>
+    <div className="sidebar-heading">
+      <Brand />
+      {onClose && <button type="button" className="icon-button sidebar-close" aria-label={labels.close} onClick={onClose}><Icon name="close" /></button>}
+    </div>
+    <nav aria-label={labels.navigation}>
+      {viewKeys.map(key => <button key={key} type="button" className={view === key ? "active" : ""} aria-current={view === key ? "page" : undefined} onClick={() => onNavigate(key)}>
+        <Icon name={views[key].icon} size={19} />{labels[key]}
+      </button>)}
+    </nav>
+    <div className="sidebar-footer">
+      <button type="button" className="button sidebar-logout" onClick={onSignOut}><Icon name="logout" size={19} />{labels.logout}</button>
+    </div>
+  </>;
 }
 
 function Trend({ entries, today }: { entries: Entry[]; today: string }) {
@@ -471,6 +498,7 @@ function Dashboard({ user }: { user: User }) {
   const [deleteError, setDeleteError] = useState(false);
   const editor = useRef<HTMLDialogElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
+  const mobileMenu = useRef<HTMLDialogElement>(null);
   const entryCollection = useMemo(() => collection(db, "users", user.uid, "entries"), [user.uid]);
 
   useEffect(() => onSnapshot(query(entryCollection, orderBy("date", "desc")), snapshot => {
@@ -502,8 +530,15 @@ function Dashboard({ user }: { user: User }) {
   const emptyText = loadError ? labels.notAvailable : labels.noTransactions;
 
   function navigate(next: View) {
+    mobileMenu.current?.close();
     setView(next);
     window.scrollTo(0, 0);
+  }
+
+  function logout() {
+    mobileMenu.current?.close();
+    setLogoutError(false);
+    void signOut(auth).catch(() => setLogoutError(true));
   }
 
   function openEditor() {
@@ -570,7 +605,12 @@ function Dashboard({ user }: { user: User }) {
   return <div className={`dashboard view-${view}`}>
     <header className="account-header">
       <div className="account-header-inner">
-        <BangladeshClock today={today} onDateChange={setToday} />
+        <div className="account-header-leading">
+          <button type="button" className="icon-button mobile-menu-trigger" aria-label={labels.openMenu} aria-haspopup="dialog" aria-controls="mobile-menu" onClick={() => mobileMenu.current?.showModal()}>
+            <Icon name="menu" />
+          </button>
+          <BangladeshClock today={today} onDateChange={setToday} />
+        </div>
         <div className="account-header-actions">
           <LanguagePicker compact />
           <UserProfile user={user} labels={labels} number={number} onSaved={() => setNotice("profileSaved")} />
@@ -578,18 +618,11 @@ function Dashboard({ user }: { user: User }) {
       </div>
     </header>
     <aside className="sidebar">
-      <Brand />
-      <nav aria-label={labels.navigation}>
-        {viewKeys.map(key => <button key={key} type="button" className={view === key ? "active" : ""} aria-current={view === key ? "page" : undefined} onClick={() => navigate(key)}>
-          <Icon name={views[key].icon} size={19} />{labels[key]}
-        </button>)}
-      </nav>
-      <div className="sidebar-footer">
-        <button type="button" className="button sidebar-logout" onClick={() => { setLogoutError(false); void signOut(auth).catch(() => setLogoutError(true)); }}>
-          <Icon name="logout" size={19} />{labels.logout}
-        </button>
-      </div>
+      <SidebarContent view={view} onNavigate={navigate} onSignOut={logout} />
     </aside>
+    <dialog className="sidebar mobile-menu" id="mobile-menu" ref={mobileMenu} aria-label={labels.navigation}>
+      <SidebarContent view={view} onNavigate={navigate} onSignOut={logout} onClose={() => mobileMenu.current?.close()} />
+    </dialog>
     <main className="workspace">
       <header className="work-header">
         <div><h1>{labels[view]}</h1><p>{labels[`${view}Description`]}</p></div>

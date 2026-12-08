@@ -2,6 +2,7 @@ const icons = {
   logo: "M3 6h15a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2V6Zm0 0 12-3m5 9h-5v4h5",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   list: "M4 6h16M4 12h16M4 18h16M8 4v4m8 8v4",
+  menu: "M4 6h16M4 12h16M4 18h16",
   report: "M5 3h10l4 4v14H5zM9 16v-3m3 3v-6m3 6v-4",
   logout: "M10 4H4v16h6m4-12 4 4-4 4m-5-4h12",
   plus: "M12 5v14M5 12h14",
