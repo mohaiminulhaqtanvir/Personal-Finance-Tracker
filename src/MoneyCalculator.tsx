@@ -1,4 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { FirebaseError } from "firebase/app";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query } from "firebase/firestore";
 import { auth, db, googleProvider } from "./firebase";
@@ -387,16 +388,16 @@ function Calculator() {
   const { labels } = useLocale();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [signInPending, setSignInPending] = useState(false);
-  const [authError, setAuthError] = useState(false);
+  const [authError, setAuthError] = useState<"auth/unauthorized-domain" | "other" | null>(null);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
 
   async function login() {
-    setAuthError(false);
+    setAuthError(null);
     setSignInPending(true);
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch {
-      setAuthError(true);
+    } catch (error) {
+      setAuthError(error instanceof FirebaseError && error.code === "auth/unauthorized-domain" ? error.code : "other");
     } finally {
       setSignInPending(false);
     }
@@ -435,7 +436,9 @@ function Calculator() {
           {signInPending && <span className="spinner" aria-hidden="true" />}
           {signInPending ? labels.waiting : labels.login}
         </button>
-        {authError && <p className="alert" role="alert">{labels.loginFailed}</p>}
+        {authError && <p className="alert" role="alert">
+          {authError === "auth/unauthorized-domain" ? labels.loginDomainNotAllowed(window.location.hostname) : labels.loginFailed}
+        </p>}
       </section>
     </div>
   </main>;
