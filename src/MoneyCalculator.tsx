@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type CSSProperties, type FormEvent } from "react";
 import { FirebaseError } from "firebase/app";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query } from "firebase/firestore";
@@ -53,6 +53,10 @@ function LanguagePicker({ compact = false }: { compact?: boolean }) {
 function Brand() {
   const { labels } = useLocale();
   return <div className="brand"><span className="brand-icon"><Icon name="logo" size={23} /></span><strong>{labels.brand}</strong></div>;
+}
+
+function DateInput(props: Omit<ComponentPropsWithoutRef<"input">, "type">) {
+  return <span className="date-field"><input {...props} type="date" /></span>;
 }
 
 function bangladeshDateKey(date: Date) {
@@ -324,8 +328,8 @@ function Report({ entries }: { entries: Entry[] }) {
           </div>
         </fieldset>
         <div className="report-dates">
-          <label>{labels.startDate}<input type="date" value={from} onChange={event => { setFrom(event.target.value); setExpanded(null); }} /></label>
-          <label>{labels.endDate}<input type="date" value={to} aria-invalid={invalid} aria-describedby={invalid ? "report-date-error" : undefined} onChange={event => { setTo(event.target.value); setExpanded(null); }} /></label>
+          <label>{labels.startDate}<DateInput value={from} onChange={event => { setFrom(event.target.value); setExpanded(null); }} /></label>
+          <label>{labels.endDate}<DateInput value={to} aria-invalid={invalid} aria-describedby={invalid ? "report-date-error" : undefined} onChange={event => { setTo(event.target.value); setExpanded(null); }} /></label>
         </div>
         {(from || to) && <button className="text-button report-clear" type="button" onClick={() => { setFrom(""); setTo(""); setExpanded(null); }}>{labels.clearDates}</button>}
       </div>
@@ -686,7 +690,7 @@ function Dashboard({ user }: { user: User }) {
       {!loading && !loadError && view === "calendar" && <Calendar entries={entries} today={today} />}
       {!loading && view === "reports" && <Report entries={loadError ? [] : entries} />}
 
-      <dialog ref={editor} aria-labelledby="entry-title" onCancel={event => { if (saving) event.preventDefault(); }}>
+      <dialog className="entry-dialog" ref={editor} aria-labelledby="entry-title" onCancel={event => { if (saving) event.preventDefault(); }}>
         <form className="dialog-body" onSubmit={saveEntry}>
           <div className="dialog-header"><h2 id="entry-title">{labels.newEntry}</h2><button className="icon-button" type="button" aria-label={labels.close} disabled={saving} onClick={() => editor.current?.close()}><Icon name="close" /></button></div>
           <fieldset disabled={saving}>
@@ -696,7 +700,7 @@ function Dashboard({ user }: { user: User }) {
             </div>
             <div className="form-grid">
               <label>{labels.amount} (৳)<input inputMode="decimal" required placeholder={labels.amountPlaceholder} value={amount} onChange={event => setAmount(event.target.value)} /></label>
-              <label>{labels.date}<input type="date" required value={date} onChange={event => setDate(event.target.value)} /></label>
+              <label>{labels.date}<DateInput required value={date} onChange={event => setDate(event.target.value)} /></label>
               <label>{kind === "transfer" ? labels.fromAccount : labels.account}<select value={account} onChange={event => {
                 const next = event.target.value as Account;
                 if (next === destination) setDestination(account);
